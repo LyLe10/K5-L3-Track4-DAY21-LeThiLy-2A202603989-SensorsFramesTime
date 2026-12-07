@@ -50,3 +50,35 @@ Phần CP5 — đồng bộ thời gian và LiDAR deskew tốn nhiều thời gi
 ## Một điều bạn sẽ kiểm tra ngay khi làm với robot thật
 
 Tôi sẽ kiểm tra timestamp của camera, LiDAR và odometry trước tiên, xác định rõ đâu là thời điểm đo và đâu là thời điểm nhận dữ liệu. Sau đó, tôi sẽ kiểm tra robot khi đứng yên và khi chuyển động với các vận tốc khác nhau để phân biệt lỗi calibration với time offset: sai lệch còn tồn tại khi đứng yên gợi ý cần kiểm tra calibration; sai lệch tăng theo vận tốc gợi ý cần kiểm tra đồng bộ thời gian. Tôi sẽ đối chiếu cả hai trạng thái trước khi quyết định sửa calibration hay timestamp.
+
+
+## Bổ sung khai báo AI — Stretch ST2, ST3 và ST-FINAL
+
+Phần bổ sung này mô tả công việc do Codex thực hiện sau phần bắt buộc; không thay thế hoặc sửa các khai báo lịch sử và phần tự kiểm chứng deskew CP5 ở trên.
+
+| Công cụ | Công việc hỗ trợ trong Stretch | Bằng chứng và giới hạn |
+|---|---|---|
+| Codex | ST2-A đọc yêu cầu và phân tích timestamp/observability. ST2-B triển khai `stretch/xcorr_offset.py`, fit hướng tường, xử lý modulo π, so yaw-rate trên cùng khoảng dịch thời gian, chạy kiểm thử tổng hợp và thực nghiệm log cá nhân, sinh JSON/hình trong `/tmp/day21_st2/`, khảo sát độ nhạy rồi so CP5 sau khi chốt nghiệm độc lập. | τ ST2 = 110,062914 ms, NCC = 0,999010492 trên 41 khoảng; CP5 = 109,750 ms, chênh +0,312914 ms. Đây là so hai estimator, không phải sai số ground truth. Việc viết mã, chạy kiểm thử, đọc JSON và mở hình đều do Codex thực thi; chưa có ghi nhận học viên tự làm lại các bước này. |
+| Codex | ST3-A phân tích calibration coverage. ST3-B triển khai normalized DLT/SVD, khởi tạo calibration phẳng và LM trong `stretch/calib_coverage.py`; công bố cấu hình, chạy validation và smoke, chạy đủ 30 seed A/B ghép cặp cho radial/pinhole, giữ ca chưa hội tụ, sinh JSON và ba hình trong `/tmp/day21_st3/`. | 119/120 calibration hội tụ; radial B có một ca `max_iterations`. B phủ ảnh rộng hơn nhưng thực nghiệm chưa chứng minh B có sai số f thấp hơn A. Codex kiểm tra API không nhận ground truth, cùng seed tái lập số đo và tính công bằng A/B; các kiểm tra này không được ghi nhận là học viên tự kiểm chứng. |
+| Codex | ST-FINAL lượt soạn hồ sơ trước đọc lại yêu cầu, hai JSON, năm hình và hai source; tổng hợp `submission/STRETCH.md`, tính lại thống kê từ JSON và bổ sung nhật ký này; kiểm tra diff, frozen files, hash và submit-check. | Không chạy lại thực nghiệm, không sửa source hoặc artifacts. Đường dẫn `/tmp` là bằng chứng thử nghiệm ngoài repo; chưa hoàn tất artifacts Stretch chính thức vì blocker quy định `results/`. Không tự kết luận đã đạt điểm thưởng. |
+
+### Các điều Codex đã tự kiểm tra và điều học viên chưa xác nhận
+
+Kiểm thử do Codex chạy ở ST2-B: độ trễ tổng hợp +137/−83/0 ms, dấu/đơn vị, góc modulo π, unwrap yaw, chuỗi điểm tường → τ, thiếu phương sai/mẫu, ngoại suy, đỉnh biên/nhiều đỉnh. ST3-B có kiểm thử projection/homography, calibration không nhiễu, suy biến/giới hạn vòng lặp, API không nhận ground truth và lặp cùng seed. Test định dạng Stretch của repo ghi nhận 3 SKIPPED vì chưa có JSON Stretch chính thức trong `results/`; không coi đó là PASS thuật toán.
+
+Giới hạn phát hiện trong công việc AI: smoke ST3 với ngân sách 100 vòng không hội tụ ở một ca radial B; Codex kiểm tra cùng dữ liệu với ngân sách lớn hơn, thấy hội tụ ở vòng 128, rồi đặt ngân sách chung 400 vòng cho mọi ca trước thực nghiệm đầy đủ. Đây là hạn chế của ngân sách tối ưu ban đầu, không phải điều học viên tự phát hiện. Thực nghiệm cuối vẫn giữ một ca chưa hội tụ. Không bịa một lỗi AI về thuật toán hoặc trải nghiệm phát hiện lỗi của học viên khi chưa có bằng chứng.
+
+Chưa có bằng chứng người học đã tự chạy, đọc source, mở hình, giải thích từng dòng mã hoặc kiểm chứng độc lập ST2/ST3. Việc yêu cầu Codex thực hiện và đọc phản hồi trong chat không được tính thành tự kiểm chứng. Phần “Kết quả tôi tự kiểm chứng” ở trên chỉ áp dụng cho phép tính deskew CP5 đã có bằng chứng terminal. Nếu sau này học viên thực sự kiểm chứng Stretch, cần ghi rõ lệnh, đầu vào, kết quả và giới hạn của chính lần kiểm chứng đó.
+
+Báo cáo chi tiết và cách tái lập nằm trong [STRETCH.md](STRETCH.md). Không ghi thêm điểm thưởng đã đạt; kết quả chấm tay và việc giảng viên xác nhận quy trình vẫn còn chờ. Trạng thái artifacts đã được cập nhật ở nhật ký tiếp tục ST-FINAL dưới đây.
+
+
+### Tiếp tục ST-FINAL — chế độ submission và nghiệm thu
+
+Theo yêu cầu rõ ràng của người học, Codex bổ sung `--submission` trong hai script Stretch, giới hạn đích ghi ở JSON ST2/ST3 và tệp phụ tương ứng, giữ chế độ thử nghiệm `/tmp`, cập nhật metadata để ghi rõ quy trình chưa được giảng viên xác nhận. Codex review diff so với bản source lưu trước thay đổi: các hàm tính toán, CONFIG, seed, tham số và chuỗi tính toán trong main giữ nguyên; chỉ CLI, đường dẫn/kiểm soát ghi và metadata thay đổi. Không sửa thuật toán, source core, tests, manifest hoặc REPORT.md; không thêm dependencies.
+
+Codex chạy lại hai thực nghiệm bằng `--submission`: ST2 khớp mọi kết quả ngoài metadata với `/tmp/day21_st2/`; ST3 có 120 calibration, 119 hội tụ, giữ ca radial B seed `355228619` max_iterations. Từng trial và thống kê A/B khớp chính xác ngoài thời gian chạy; năm hình giống từng byte với bản thử nghiệm. Không sửa JSON/hình thủ công. Codex cập nhật `submission/STRETCH.md` với đường dẫn, nguồn gốc, lệnh tái lập và điểm chưa thống nhất giữa RULES/CONTRACTS/STRETCH.
+
+Nghiệm thu do Codex thực thi: test định dạng Stretch 2 passed (ST2/ST3), 1 skipped (ST1); evaluator công khai đạt D = 70/70; submit-check báo sẵn sàng nộp; frozen integrity và git diff --check PASS; 15/15 hash artifacts bắt buộc khớp baseline. Evaluator dùng `--out /tmp/day21_st_final_baseline_20261207/score_public_ST_FINAL.json` để không ghi đè score_public cũ trong 15 tệp baseline. Không commit/push. Diff source so với HEAD còn bao gồm implementation ST2/ST3 đã có trước lượt này, nên review phạm vi sửa cơ chế xuất dựa trên bản source trước ST-FINAL đã lưu riêng.
+
+Đây là công việc do Codex thực hiện, không phải bằng chứng học viên tự chạy hoặc tự kiểm chứng Stretch. Việc người học cho phép chế độ submission không phải sự chấp thuận của giảng viên và không phải ngoại lệ chính thức. Chưa tuyên bố đạt +8 điểm; điểm thưởng chờ chấm tay. Không ghi nhận lỗi thuật toán mới hoặc bịa bằng chứng phát hiện lỗi của người học trong lượt này.
