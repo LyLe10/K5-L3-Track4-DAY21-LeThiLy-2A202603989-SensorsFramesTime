@@ -34,16 +34,18 @@ Hình dẫn chứng: `results/fig_cp1_drift.png`. Kiểm tra CP1 đã chạy: `p
 
 | Triệu chứng | Nguyên nhân | Phép thử để phân biệt | Số đo trên log của bạn | Cách sửa | Sửa ở đâu |
 |---|---|---|---|---|---|
-| Đứng yên: lệch _(điền)_ px | _(điền)_ | _(điền)_ | θ = _(điền)_°, d = _(điền)_ cm; RMS tái chiếu trước/sau khi sửa: _(điền)_ px | _(điền)_ | _(điền)_ |
+| Đứng yên S0: du = u_LiDAR − u_camera âm, từ −23.2306827659 px ở cọc gần (Z = 5.7150 m) đến −16.5860764943 px ở cọc xa (Z = 34.6815 m); độ lệch đứng nhỏ, max abs(dv) = 0.1364827984 px | `both`: sai lệch góc quay và tịnh tiến. Robot đứng yên nên độ trễ thời gian không gây lệch vị trí tương đối | Fit du = a + b/Z trên 6 cọc: a = −15.2583726466 px, b = −45.7234860011 px·m. Thành phần a gần như không đổi biểu thị xoay; b/Z giảm theo độ sâu biểu thị tịnh tiến. Xem `results/fig_cp4_du_vs_Z.png` | Ước lượng ban đầu từ fit: θ = −1.0926679603°, d = −0.0571543575 m (−5.7154357501 cm). Sau tối ưu: θ = −1.0926679603°, d = −0.0485543575 m (−4.8554357501 cm). RMSE tái chiếu trước/sau: 18.7043708755 / 0.0645141547 px | Giữ nguyên T_B_C; chỉ sửa T_B_L theo R_mới = rot_z(θ) @ R_cũ, t_mới = t_cũ + (0, d, 0). Quét lưới thô 31×31 rồi mịn 31×31 với bước bằng 1/10 để tối thiểu hóa RMSE S0 | `starter/extrinsics.py`; pipeline chính thức sinh `results/cp4_extrinsics.json` và `results/calib_corrected.json` |
 | Khi chạy: lệch _(điền)_ m | _(điền)_ | _(điền)_ | τ = _(điền)_ ms; độ dịch ở S1/S2 = _(điền)_ | _(điền)_ | _(điền)_ |
 
 Hình dẫn chứng: `results/fig_cp4_du_vs_Z.png`, `results/fig_cp5_cost.png`.
 
+Số liệu CP4 lấy từ `results/cp4_extrinsics.json`; “ban đầu từ fit” là kết quả `classify`, còn “sau tối ưu” là kết quả `refine`, đều là tham số hiệu chỉnh so với calib gốc. Calib gốc chưa áp dụng hiệu chỉnh (θ = 0°, d = 0 m). θ âm quay theo chiều kim đồng hồ nhìn từ trên xuống; d âm dịch sang phải robot trong hệ body. Phép fit là xấp xỉ, còn tối ưu dùng phép biến đổi và chiếu camera đầy đủ. `results/calib_corrected.json` chỉ thay đổi T_B_L; T_B_C giữ nguyên. RMSE sau nhỏ hơn 1 px; chưa có kết quả chấm chính thức để kết luận sai số θ/d so với ground truth ẩn.
+
 ## 4. Đo được và không đo được
 
-1. Vì sao từ dữ liệu này chỉ xác định được ᶜT_L, mà không tách được lỗi của ᴮT_L với lỗi của ᴮT_C? _(điền)_
+1. Vì sao từ dữ liệu này chỉ xác định được ᶜT_L, mà không tách được lỗi của ᴮT_L với lỗi của ᴮT_C? Các cặp tâm cọc LiDAR–pixel camera ràng buộc phép biến đổi tương đối ᶜT_L = (ᴮT_C)⁻¹ @ ᴮT_L. Với cùng một phép biến đổi cứng Q, thay cả hai extrinsics bằng Q @ ᴮT_C và Q @ ᴮT_L vẫn cho (Q @ ᴮT_C)⁻¹ @ (Q @ ᴮT_L) = (ᴮT_C)⁻¹ @ ᴮT_L, nên dự đoán pixel không đổi. Vì vậy quan sát này không xác định riêng sai lệch của mỗi cảm biến so với body frame; cần thêm ràng buộc độc lập gắn với body để tách chúng. Theo quy ước đề bài trong `docs/FRAMES.md`, chọn giữ cố định T_B_C và chỉ hiệu chỉnh T_B_L. Đây là lựa chọn mốc tham chiếu, không phải bằng chứng rằng camera thực tế không có sai số lắp đặt. Kết quả CP4 tuân thủ lựa chọn này trong `results/calib_corrected.json`.
 2. Vì sao đường cost theo τ phẳng ở S0, đáy thoải ở S2 và đáy nhọn ở S3? Dẫn đường `curves.S0`–`curves.S3` trong `results/cp5_time.json` và hình cost. _(điền)_
-3. Nếu chỉ có log đứng yên thì tìm được gì, không tìm được gì? Muốn hiệu chuẩn lại sau va chạm thì log cần có những đoạn chuyển động nào? _(điền)_
+3. Nếu chỉ có log đứng yên thì tìm được gì, không tìm được gì? Muốn hiệu chuẩn lại sau va chạm thì log cần có những đoạn chuyển động nào? Phần CP4: với các cọc ở nhiều độ sâu trong S0, ước lượng được hai tham số hiệu chỉnh yaw θ và tịnh tiến ngang d của mô hình tương đối LiDAR–camera, sau khi cố định T_B_C. Không tách riêng sai lệch từng cảm biến so với body và không xác định được độ lệch thời gian từ cảnh đứng yên vì đổi thời điểm không đổi hình học quan sát. Phần các đoạn chuyển động và kiểm chứng theo CP5: _(điền)_
 4. Trong `results/cp5_time.json`, τ theo calib ban đầu (`tau_initial_calib_ms`) là _(điền)_ ms. Chênh lệch ban đầu trừ đã sửa (`tau_delta_initial_minus_corrected_ms`) là _(điền)_ ms. Giải thích kết quả: _(điền)_
 
 ## 5. Bốn lỗi cài sẵn
