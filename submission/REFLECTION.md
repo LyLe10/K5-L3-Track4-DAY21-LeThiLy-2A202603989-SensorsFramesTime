@@ -10,6 +10,7 @@
 | Codex CLI | Đọc yêu cầu CP3 trong `CHECKPOINTS.md`, `GUIDE.md`, `docs/CONTRACTS.md`, `docs/FRAMES.md` và `starter/frames.py`; triển khai bốn TODO `make_T`, `rot_z`, `inv_T`, `lidar_to_camera_T`; chạy tám test trước khi sửa B2–B3, phân tích bằng chứng rồi sửa `chain` và `R_B_from_C`; chạy `check CP3`, regression CP1–CP2 và `run.py all`; kiểm tra sản phẩm CP3, frozen files, hash dữ liệu cá nhân; cập nhật hai dòng B2–B3 và nhật ký AI. | Chưa ghi nhận gợi ý sai trong phần công việc CP3 đã thực hiện. B2 và B3 là lỗi cài sẵn của repository: thứ tự nhân ma trận bị đảo và dấu y_B bị sai. Trước sửa: 4 passed, 4 failed; sau sửa: 8/8 test CP3 PASS; regression CP1–CP2: 14/14 PASS. |
 | Codex CLI | Đọc yêu cầu CP4 trong `CHECKPOINTS.md`, `GUIDE.md`, `docs/CONTRACTS.md`, `docs/FRAMES.md` và `starter/extrinsics.py`; triển khai ba TODO `pole_residuals`, `classify_offset`, `refine_extrinsics`; fit du = a + b/Z rồi quét lưới thô/mịn 31×31 để hiệu chỉnh T_B_L, giữ cố định T_B_C; chạy năm test CP4, `check CP4`, regression CP1–CP3 và `run.py all`; đọc hai JSON, mở hình CP4, kiểm tra calibration, hash và cập nhật phần CP4 của báo cáo cùng nhật ký AI. | Chưa ghi nhận gợi ý sai về thuật toán hoặc kết quả CP4. Khi cập nhật báo cáo, một lệnh áp dụng bản vá bị từ chối vì không khớp dòng ngữ cảnh; Codex kiểm tra lại nội dung rồi áp dụng bản vá đúng. `run.py all` trả mã 1 do CP5 chưa triển khai; không sửa CP5. |
 | Codex CLI | Đối chiếu yêu cầu CP5 trong README, CHECKPOINTS, GUIDE, docs/CONTRACTS, RUBRIC, SUBMISSION và quy định AI; đọc hai JSON CP5, run_status, mở hai hình; kiểm tra mã B4 hiện tại và diff; tái hiện riêng test B4 bằng hàm lỗi từ Git trong bộ nhớ; chạy lại 7 test CP5 để xác nhận; kiểm tra hash và chỉ bổ sung nội dung CP5 vào REPORT.md cùng nhật ký này. | Chưa ghi nhận gợi ý sai về CP5 trong lần cập nhật báo cáo này. Lần đọc đầu tìm grid_ms ở cấp gốc JSON gây KeyError; đọc lại cấu trúc và lấy đúng curves.grid_ms trước khi tính bảng. B4 là lỗi cài sẵn của repo, không phải gợi ý sai của AI. |
+| Codex CLI | CP6-A: phân tích yêu cầu chính thức của CP6/Stretch, không sửa file. CP6-B: đối chiếu JSON, đơn vị, bốn hình, MSHV và hash artifacts hiện có; soạn đối chiếu sáu dự đoán và giới hạn mô phỏng; rà soát tám mục báo cáo theo J1–J5; bổ sung khai báo AI. Không chạy lại pipeline hoặc tests, không triển khai Stretch. | Phát hiện khi rà soát rằng bảng chẩn đoán viết “B4 còn dùng nhầm” có thể khiến người đọc hiểu lỗi vẫn tồn tại trong số đo hiện tại; sửa rõ B4 đã được xử lý trước khi sinh artifacts. Công việc đọc số liệu, mở hình và đối chiếu hash trong CP6-B do Codex thực hiện, không được tính là học viên tự kiểm chứng. |
 
 Bằng chứng kiểm tra đã có trong phiên làm việc do Codex thực thi: `python -m pytest tests/test_cp1_sensors.py -v` đạt 6/6 test; `python run.py check CP1` báo `CP1: ĐẠT`; `python run.py all` báo CP1 đạt và sinh `results/cp1_sensors.json`, `results/fig_cp1_drift.png`. Codex đã đọc JSON và mở hình để kiểm tra sản phẩm. Nhật ký này không khẳng định học viên đã tự chạy lại lệnh hoặc tự kiểm chứng độc lập; chưa có ghi nhận việc đó trong phiên làm việc.
 
@@ -21,10 +22,31 @@ Bằng chứng CP4 do Codex thực thi trong phiên làm việc: `python -m pyte
 
 Bằng chứng CP5 được Codex kiểm chứng trong lần cập nhật này: `python -m pytest -v -p no:cacheprovider tests/test_cp5_timing.py` đạt 7/7 test. Không có log lịch sử B4 trước sửa được lưu trong bằng chứng tìm thấy; Codex trích riêng hàm `camera_time` từ `git show HEAD:starter/timing.py` và thay tạm trong bộ nhớ khi chạy `test_camera_time_b4`: FAILED với Actual `[1.03, 2.03]`, Expected `[1.0, 2.0]`, thông báo “ghép theo thời điểm đo, không theo lúc nhận (lỗi cài sẵn B4)”. Mã hiện tại dùng `t_meas` và test đó PASS. Không sửa source code hay artifacts để tái hiện. Số liệu đối chiếu: τ sau/trước sửa calib = 109.75 / 124.5 ms, chênh +14.75 ms; độ dịch S1/S2 khi τ = 0 là 0.164853228 / 0.081443736 m, tỉ số 2.024136; deskew S3 trên 32 vòng quét giảm RMS trung vị 0.139961173 → 0.016693818 m. Hash mã nguồn và toàn bộ artifacts khớp `run_status.json`, MSHV khớp `MSHV.txt`; CP1–CP5 đều `ok`. Codex chỉ chạy lại test CP5, không chạy lại pipeline, evaluate hay submit-check; không triển khai CP6/stretch. Nhật ký chỉ mô tả công việc có bằng chứng trong lần cập nhật này, không khẳng định học viên đã tự kiểm chứng độc lập hoặc đã đạt chấm ẩn.
 
+## Kết quả tôi tự kiểm chứng
+
+Tôi trực tiếp chạy Python trong terminal WSL, không thông qua Codex, đọc `results/cp5_deskew.json` và tính lại mức giảm wall RMS. Artifact ghi nhận đoạn S3 với 32 vòng quét; số RMS trước/sau là trung vị trên các vòng quét, không phải RMS gộp mọi điểm. Tôi tính mức giảm bằng `(RMS_trước − RMS_sau) / RMS_trước × 100%` và hệ số cải thiện bằng `RMS_trước / RMS_sau`.
+
+Kết quả terminal thực tế:
+
+```text
+===== MANUAL VERIFICATION =====
+Segment: S3
+Number of scans: 32
+RMS before: 0.139961 m
+RMS after:  0.016694 m
+Reduction:  88.07%
+Improvement: 8.38x
+MANUAL CHECK: PASS
+```
+
+Đây là kiểm chứng độc lập số liệu và phép tính từ artifact, không phải kiểm chứng lại toàn bộ thuật toán deskew. Tôi chưa xác nhận đã kiểm tra trực quan hình; kết quả này không được dùng để khẳng định việc đó.
+
+Bổ sung khai báo AI cho lần hoàn thiện CP6-B này: Codex dùng thông tin và kết quả terminal do tôi cung cấp để biên tập Reflection, đối chiếu J5 và chạy các lệnh kiểm tra hồ sơ theo yêu cầu. Lần chạy Python tự kiểm chứng ở trên do tôi thực hiện; các kiểm tra hồ sơ do Codex thực hiện được phân biệt riêng. Các khai báo AI và bằng chứng lịch sử ở trên được giữ nguyên theo từng lần làm việc.
+
 ## Việc tốn nhiều thời gian nhất
 
-_(điền)_
+Phần CP5 — đồng bộ thời gian và LiDAR deskew tốn nhiều thời gian nhất vì cần kết hợp nội suy pose, biến đổi giữa các hệ tọa độ và xác định đúng timestamp của từng cảm biến. Đặc biệt, việc phân biệt sai lệch do calibration và sai lệch do time offset đòi hỏi phân tích kết quả trên nhiều trạng thái chuyển động khác nhau.
 
 ## Một điều bạn sẽ kiểm tra ngay khi làm với robot thật
 
-_(điền)_
+Tôi sẽ kiểm tra timestamp của camera, LiDAR và odometry trước tiên, xác định rõ đâu là thời điểm đo và đâu là thời điểm nhận dữ liệu. Sau đó, tôi sẽ kiểm tra robot khi đứng yên và khi chuyển động với các vận tốc khác nhau để phân biệt lỗi calibration với time offset: sai lệch còn tồn tại khi đứng yên gợi ý cần kiểm tra calibration; sai lệch tăng theo vận tốc gợi ý cần kiểm tra đồng bộ thời gian. Tôi sẽ đối chiếu cả hai trạng thái trước khi quyết định sửa calibration hay timestamp.

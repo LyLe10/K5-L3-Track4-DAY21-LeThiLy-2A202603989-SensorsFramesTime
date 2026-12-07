@@ -28,18 +28,24 @@ Sai số vị trí tuyệt đối sau 30 s mất GNSS (m): IMU **28.800413**, en
 
 Với bias gia tốc không đổi b (m/s²), thành phần sai số vận tốc do bias là Δv(t) = ∫₀ᵗ b dτ = bt. Tích phân lần nữa cho thành phần sai số vị trí Δp(t) = ∫₀ᵗ bτ dτ = ½bt². Vì vậy, thành phần sai số vị trí do bias tăng theo t²: Δp(2t) = 4Δp(t). Công thức này xét riêng ảnh hưởng của bias với sai số vị trí và vận tốc ban đầu bằng 0; sai số tổng trong log còn có thể chịu ảnh hưởng của nhiễu và các nguồn sai số khác.
 
-Hình dẫn chứng: `results/fig_cp1_drift.png`. Kiểm tra CP1 đã chạy: `python -m pytest tests/test_cp1_sensors.py -v` đạt 6/6 test; `python run.py check CP1` báo `CP1: ĐẠT`. Lệnh `python run.py all` sinh hai sản phẩm CP1 và báo CP2–CP5 chưa làm.
+![Sai lệch vị trí trong 30 s mất GNSS](../results/fig_cp1_drift.png)
+
+Bằng chứng kiểm tra CP1 đã ghi nhận ở bước trước: `python -m pytest tests/test_cp1_sensors.py -v` đạt 6/6 test; `python run.py check CP1` báo `CP1: ĐẠT`. Lượt chạy pipeline tại bước CP1 sinh hai sản phẩm CP1 và báo CP2–CP5 chưa làm; manifest hiện có ghi nhận lượt chạy hoàn tất CP1–CP5. CP6-B chỉ đối chiếu artifacts, không chạy lại các lệnh này.
 
 ## 3. Bảng chẩn đoán (CP4, CP5)
 
 | Triệu chứng | Nguyên nhân | Phép thử để phân biệt | Số đo trên log của bạn | Cách sửa | Sửa ở đâu |
 |---|---|---|---|---|---|
 | Đứng yên S0: du = u_LiDAR − u_camera âm, từ −23.2306827659 px ở cọc gần (Z = 5.7150 m) đến −16.5860764943 px ở cọc xa (Z = 34.6815 m); độ lệch đứng nhỏ, max abs(dv) = 0.1364827984 px | `both`: sai lệch góc quay và tịnh tiến. Robot đứng yên nên độ trễ thời gian không gây lệch vị trí tương đối | Fit du = a + b/Z trên 6 cọc: a = −15.2583726466 px, b = −45.7234860011 px·m. Thành phần a gần như không đổi biểu thị xoay; b/Z giảm theo độ sâu biểu thị tịnh tiến. Xem `results/fig_cp4_du_vs_Z.png` | Ước lượng ban đầu từ fit: θ = −1.0926679603°, d = −0.0571543575 m (−5.7154357501 cm). Sau tối ưu: θ = −1.0926679603°, d = −0.0485543575 m (−4.8554357501 cm). RMSE tái chiếu trước/sau: 18.7043708755 / 0.0645141547 px | Giữ nguyên T_B_C; chỉ sửa T_B_L theo R_mới = rot_z(θ) @ R_cũ, t_mới = t_cũ + (0, d, 0). Quét lưới thô 31×31 rồi mịn 31×31 với bước bằng 1/10 để tối thiểu hóa RMSE S0 | `starter/extrinsics.py`; pipeline chính thức sinh `results/cp4_extrinsics.json` và `results/calib_corrected.json` |
-| Khi chạy, chưa bù τ: cọc lệch dọc x trong {W} ở S1/S2 = 0.164853 / 0.081444 m so với S0 | Sai lệch timestamp LiDAR so với thời điểm đo thật; B4 còn dùng nhầm thời điểm nhận ảnh camera | So vận tốc và độ dịch S1/S2: 1.500555 / 0.749241 m/s, tỉ số độ dịch = 2.024136 ≈ 2; đối chiếu cost S0 gần phẳng với S3 có đáy rõ trong hình CP5 | τ = 109.75 ms theo calib đã sửa. Sau bù, độ dịch S1/S2 = −0.000043753 / −0.001187306 m. RMS pixel S3 giảm 181.147308 → 1.111236 px | Camera ghép theo t_meas; LiDAR dùng t_point = scan_stamp − τ + t_rel; nội suy pose tại thời điểm đo rồi chuyển điểm về mốc camera | `starter/timing.py`: `camera_time`, `interp_pose`, `project_center_at_camera_time`, `estimate_tau`. Trên robot thật cần kiểm tra driver gắn timestamp; calibration hình học sửa riêng ở T_B_L |
+| Khi chạy, chưa bù τ: cọc lệch dọc x trong {W} ở S1/S2 = 0.164853 / 0.081444 m so với S0 | Sai lệch timestamp LiDAR so với thời điểm đo thật. B4 là lỗi dùng nhầm thời điểm nhận ảnh camera đã được sửa trước khi sinh các số đo này | So vận tốc và độ dịch S1/S2: 1.500555 / 0.749241 m/s, tỉ số độ dịch = 2.024136 ≈ 2; đối chiếu cost S0 gần phẳng với S3 có đáy rõ trong hình CP5 | τ = 109.75 ms theo calib đã sửa. Sau bù, độ dịch S1/S2 = −0.000043753 / −0.001187306 m. RMS pixel S3 giảm 181.147308 → 1.111236 px | Camera ghép theo t_meas; LiDAR dùng t_point = scan_stamp − τ + t_rel; nội suy pose tại thời điểm đo rồi chuyển điểm về mốc camera | `starter/timing.py`: `camera_time`, `interp_pose`, `project_center_at_camera_time`, `estimate_tau`. Trên robot thật cần kiểm tra driver gắn timestamp; calibration hình học sửa riêng ở T_B_L |
 
-Hình dẫn chứng: `results/fig_cp4_du_vs_Z.png`, `results/fig_cp5_cost.png`.
+![Residual ngang theo nghịch đảo độ sâu và đường fit trên S0](../results/fig_cp4_du_vs_Z.png)
+
+Hình cost thời gian `results/fig_cp5_cost.png` được dẫn ở mục 4.
 
 Số liệu CP4 lấy từ `results/cp4_extrinsics.json`; “ban đầu từ fit” là kết quả `classify`, còn “sau tối ưu” là kết quả `refine`, đều là tham số hiệu chỉnh so với calib gốc. Calib gốc chưa áp dụng hiệu chỉnh (θ = 0°, d = 0 m). θ âm quay theo chiều kim đồng hồ nhìn từ trên xuống; d âm dịch sang phải robot trong hệ body. Phép fit là xấp xỉ, còn tối ưu dùng phép biến đổi và chiếu camera đầy đủ. `results/calib_corrected.json` chỉ thay đổi T_B_L; T_B_C giữ nguyên. RMSE sau nhỏ hơn 1 px; chưa có kết quả chấm chính thức để kết luận sai số θ/d so với ground truth ẩn.
+
+Nơi sửa cần phân biệt: sai lệch hình học được sửa trong extrinsics T_B_L của tệp calib (sản phẩm lab là `results/calib_corrected.json`); timestamp gắn sai cần sửa ở driver, bảo đảm dùng thời điểm đo; còn đưa hai số đo về cùng mốc cần sửa bước nội suy và chuỗi biến đổi trong pipeline. Chỉnh calib không thay thế việc sửa timestamp hoặc nội suy. Sau va chạm, kiểm lại bằng S0 rồi S1/S2 và S3 như mục 4.3.
 
 
 Quan hệ vận tốc–sai lệch không gian CP5: khi chưa bù τ, Δx ≈ v·Δτ. S2 có vận tốc bằng khoảng nửa S1 nên độ dịch 0.081444 m cũng xấp xỉ nửa 0.164853 m của S1. Từ `world_shift_tau0`, Δx/v cho τ riêng S1/S2 = 109.861526 / 108.701720 ms, gần nghiệm chung 109.75 ms. Sau bù, cả hai độ dịch gần 0; tỉ số phần dư không còn có ý nghĩa kiểm chứng quy luật gấp đôi. Quy luật này xét độ dịch trong {W}, không yêu cầu tỉ số sai số pixel S1/S2 bằng 2.
@@ -83,7 +89,18 @@ Quan hệ vận tốc–sai lệch không gian CP5: khi chưa bù τ, Δx ≈ v�
 
 ## 6. Đối chiếu dự đoán
 
-Với từng dự đoán ở mục 1: đúng hay sai, và vì sao (dẫn số đo). _(điền)_
+Sáu dự đoán ở mục 1 được giữ nguyên. Đối chiếu dưới đây dùng số đo từ log MSHV `2A202603989`; kết luận chỉ áp dụng trong điều kiện mô phỏng của lab.
+
+| # | Đánh giá dự đoán CP0 | Kết quả thực tế và lý do |
+|---|---|---|
+| 1 | Đúng trong mô hình của lab | Ở S0, residual ngang trước sửa là −23.230683 đến −16.586076 px. CP4 phân loại `both`; hiệu chỉnh θ = −1.092668°, d = −4.855436 cm làm RMS giảm 18.704371 → 0.064514 px. Cảnh đứng yên không cung cấp tín hiệu đo τ, nên kết quả phù hợp nguyên nhân hình học. Dữ liệu chỉ ràng buộc extrinsics tương đối; việc sửa riêng T_B_L là quy ước lab, không chứng minh lỗi chỉ thuộc LiDAR. |
+| 2 | Đúng | Với calib đã sửa nhưng chưa bù τ, tâm cọc trong {W} ở S1/S2 dịch 0.164853 / 0.081444 m so với S0. Bù τ = 109.75 ms và chuyển về cùng thời điểm làm độ dịch còn −0.000043753 / −0.001187306 m; RMS pixel S3 giảm 181.147308 → 1.111236 px. Điều này phù hợp sai lệch do dùng số đo ở hai pose khác nhau. |
+| 3 | Đúng với xấp xỉ góc nhỏ đã nêu | Fit trên sáu cọc cho a = −15.258373 px và b = −45.723486 px·m trong du = a + b/Z. Cọc gần Z = 5.7150 m lệch −23.230683 px, cọc xa Z = 34.6815 m lệch −16.586076 px: độ lớn phần b/Z giảm khi Z tăng, còn a không phụ thuộc Z trong mô hình fit. Đây là phép chẩn đoán xấp xỉ; tham số hiệu chỉnh cuối lấy từ phép chiếu đầy đủ của CP4. |
+| 4 | Đúng cho chuyển động thẳng của log | S1/S2 có vận tốc 1.500555 / 0.749241 m/s, độ dịch khi chưa bù τ là 0.164853 / 0.081444 m, tỉ số 2.024136 ≈ 2. Các giá trị Δx/v tương ứng 109.861526 / 108.701720 ms, gần τ chung 109.75 ms, phù hợp Δx ≈ v·Δτ. Không suy rộng tỉ số này sang sai số pixel hoặc tỉ số phần dư gần 0 sau bù. |
+| 5 | Đúng về khả năng quan sát τ | Đường S0 chỉ dao động 0.836054–0.960895 px, không cho nghiệm τ đáng tin. S2 dao động 1.348928–1.902019 px, đáy thoải tại 96 ms; S1 có đáy tại 110 ms và RMS toàn dải lên tới 17.018926 px. S3 có đáy tại 110 ms và RMS toàn dải lên tới 267.802813 px, nhạy với τ rõ nhất. S3 và nghiệm chung 109.75 ms phù hợp dự đoán; đáy nhỏ của S0 không phải bằng chứng đo được τ. |
+| 6 | Đúng trong thí nghiệm mất GNSS 30 s | Sai số vị trí tuyệt đối của encoder là 0.647321 m, nhỏ hơn IMU 28.800413 m và giữ GNSS cuối 45.000000 m (`cp1_sensors.json`). Bias gia tốc tích lũy qua hai lần tích phân; giữ mẫu GNSS cuối không phản ánh chuyển động. Kết luận encoder tốt nhất ở đây phụ thuộc điều kiện mô phỏng, không bảo đảm khi bánh xe thật bị trượt. |
+
+Nguồn đối chiếu: `results/cp1_sensors.json`, `results/cp4_extrinsics.json`, `results/cp5_time.json`; các hình CP1, CP4 và cost CP5 ở mục 2–4.
 
 ## 7. Deskew
 
@@ -93,8 +110,15 @@ Deskew bù biến dạng do các điểm trong cùng một vòng quét được 
 
 ![Tường trước và sau deskew trong một vòng quét S3](../results/fig_cp5_deskew.png)
 
-Bằng chứng CP5: `results/run_status.json` ghi MSHV `2A202603989`, CP1–CP5 đều `ok`; SHA-256 của mã nguồn và toàn bộ artifacts được đối chiếu khớp manifest trong lần cập nhật này. Bộ test CP5 hiện tại đạt 7/7. Các bằng chứng này xác nhận kết quả công khai và log cá nhân; chưa xác nhận điểm hoặc sai số τ trên bộ log ẩn chính thức.
+Bằng chứng hiện có: `results/run_status.json` ghi MSHV `2A202603989`, CP1–CP5 đều `ok`. Ở CP6-B, đối chiếu SHA-256 theo quy tắc chuẩn hóa xuống dòng của repo cho thấy 6/6 tệp mã nguồn và 11/11 artifacts khớp manifest; MSHV khớp `MSHV.txt`. Kết quả 7/7 test CP5 là bằng chứng đã ghi nhận ở bước trước, không phải lượt chạy CP6-B. Việc đối chiếu này không xác nhận điểm hoặc sai số τ trên bộ log ẩn chính thức.
 
 ## 8. Giới hạn
 
-Log mô phỏng này khác robot thật ở những điểm nào, và các khác biệt đó ảnh hưởng thế nào tới kết luận của bạn? _(điền)_
+| Giả thiết của mô phỏng | Khác biệt có thể gặp trên robot thật và ảnh hưởng tới kết luận |
+|---|---|
+| Cọc và tường đứng yên; LiDAR đã có nhãn cọc/tường, camera có sẵn phát hiện cọc | Người và vật có thể chuyển động; phân đoạn, phát hiện hoặc ghép cọc có thể sai. Residual khi đó có thêm sai số quan sát và chuyển động vật thể, nên không thể quy mọi lệch cho extrinsics hoặc τ như trong lab. |
+| Camera pinhole, hệ số méo đều bằng 0; hình học quan sát đơn giản | Méo ảnh và sai số intrinsics có thể làm residual phụ thuộc vị trí trong ảnh. Fit du = a + b/Z không đủ để quy kết toàn bộ residual cho yaw và tịnh tiến ngang; RMS thấp trên các cọc của lab không bảo đảm đúng trên toàn ảnh thật. |
+| Odometry được coi là pose chuẩn, với nhiễu nhỏ; chuyển động trên mặt phẳng | Pose thật có thể trôi, bánh xe trượt và có chuyển động ngoài mặt phẳng. Sai số pose/nội suy ảnh hưởng cả ước lượng τ lẫn deskew. Encoder tốt nhất trong log mất GNSS này không có nghĩa luôn tốt nhất trên robot thật. |
+| Hiệu chỉnh extrinsics chỉ gồm yaw θ và tịnh tiến ngang d, giữ cố định T_B_C | Va chạm thật có thể làm thay đổi các thành phần pose khác hoặc cả camera. Kết quả hai tham số của lab chỉ đánh giá mô hình đã quy định; không đủ để xác định mọi sai lệch lắp đặt, cũng không tách riêng lỗi hai cảm biến so với body. |
+| τ LiDAR được mô hình bằng một hằng số; camera có t_meas, mỗi điểm LiDAR có t_rel | Timestamp thật có thể có jitter, trôi đồng hồ hoặc không phản ánh đúng thời điểm đo. Một giá trị τ cố định và nội suy pose đúng vẫn có thể chưa giải thích hết residual; cần kiểm lại ý nghĩa timestamp tại driver trước khi diễn giải số đo. |
+| Có đủ S0, hai đoạn chạy thẳng và đoạn quay, cùng các cọc ở nhiều độ sâu | Log thật thiếu chuyển động quay hoặc thiếu độ đa dạng khoảng cách sẽ làm phép đo thời gian hay phân biệt xoay/tịnh tiến kém rõ. Đáy cost nhỏ và RMS thấp chỉ có ý nghĩa cùng điều kiện quan sát; các số đo trên log cá nhân không chứng minh đạt ngưỡng trên log khác. |
