@@ -15,18 +15,20 @@
 
 ## 2. Cảm biến (CP1)
 
-Lấy số từ `results/cp1_sensors.json`:
+Số liệu từ `results/cp1_sensors.json`, làm tròn đến 6 chữ số thập phân. Thời điểm bắt đầu và độ dài gap tính bằng giây; độ cũ p95 tính bằng ms tại thời điểm camera đo (`t_meas`).
 
 | Luồng | Tần số đo được (Hz) | Khoảng mất mẫu (thời điểm, độ dài) | Độ cũ p95 của mẫu khi có ảnh (ms) |
 |---|---|---|---|
-| camera | _(điền)_ | _(điền)_ | — |
-| LiDAR | _(điền)_ | _(điền)_ | _(điền)_ |
-| odom | _(điền)_ | _(điền)_ | _(điền)_ |
-| GNSS | _(điền)_ | _(điền)_ | _(điền)_ |
+| camera | 29.986806 | Bắt đầu 3.273673 s, dài 0.066942 s; bắt đầu 13.873875 s, dài 0.066317 s | — |
+| LiDAR | 9.999858 | Không có | 84.277270 |
+| odom | 100.000000 | Không có | 9.813000 |
+| GNSS | 10.000000 | Bắt đầu 11.950000 s, dài 3.100000 s | 2051.970950 |
 
-Sai số vị trí sau 30 s mất GNSS (m): IMU _(điền)_, encoder _(điền)_, giữ mẫu GNSS cuối _(điền)_.
+Sai số vị trí tuyệt đối sau 30 s mất GNSS (m): IMU **28.800413**, encoder **0.647321**, giữ mẫu GNSS cuối **45.000000**. Trong log này, encoder có sai số nhỏ nhất; giữ mẫu GNSS cuối không phản ánh quãng đường 45 m robot đã đi.
 
-Vì sao sai số vị trí của IMU tăng theo t²: _(điền)_
+Với bias gia tốc không đổi b (m/s²), thành phần sai số vận tốc do bias là Δv(t) = ∫₀ᵗ b dτ = bt. Tích phân lần nữa cho thành phần sai số vị trí Δp(t) = ∫₀ᵗ bτ dτ = ½bt². Vì vậy, thành phần sai số vị trí do bias tăng theo t²: Δp(2t) = 4Δp(t). Công thức này xét riêng ảnh hưởng của bias với sai số vị trí và vận tốc ban đầu bằng 0; sai số tổng trong log còn có thể chịu ảnh hưởng của nhiễu và các nguồn sai số khác.
+
+Hình dẫn chứng: `results/fig_cp1_drift.png`. Kiểm tra CP1 đã chạy: `python -m pytest tests/test_cp1_sensors.py -v` đạt 6/6 test; `python run.py check CP1` báo `CP1: ĐẠT`. Lệnh `python run.py all` sinh hai sản phẩm CP1 và báo CP2–CP5 chưa làm.
 
 ## 3. Bảng chẩn đoán (CP4, CP5)
 
