@@ -35,18 +35,42 @@ Hình dẫn chứng: `results/fig_cp1_drift.png`. Kiểm tra CP1 đã chạy: `p
 | Triệu chứng | Nguyên nhân | Phép thử để phân biệt | Số đo trên log của bạn | Cách sửa | Sửa ở đâu |
 |---|---|---|---|---|---|
 | Đứng yên S0: du = u_LiDAR − u_camera âm, từ −23.2306827659 px ở cọc gần (Z = 5.7150 m) đến −16.5860764943 px ở cọc xa (Z = 34.6815 m); độ lệch đứng nhỏ, max abs(dv) = 0.1364827984 px | `both`: sai lệch góc quay và tịnh tiến. Robot đứng yên nên độ trễ thời gian không gây lệch vị trí tương đối | Fit du = a + b/Z trên 6 cọc: a = −15.2583726466 px, b = −45.7234860011 px·m. Thành phần a gần như không đổi biểu thị xoay; b/Z giảm theo độ sâu biểu thị tịnh tiến. Xem `results/fig_cp4_du_vs_Z.png` | Ước lượng ban đầu từ fit: θ = −1.0926679603°, d = −0.0571543575 m (−5.7154357501 cm). Sau tối ưu: θ = −1.0926679603°, d = −0.0485543575 m (−4.8554357501 cm). RMSE tái chiếu trước/sau: 18.7043708755 / 0.0645141547 px | Giữ nguyên T_B_C; chỉ sửa T_B_L theo R_mới = rot_z(θ) @ R_cũ, t_mới = t_cũ + (0, d, 0). Quét lưới thô 31×31 rồi mịn 31×31 với bước bằng 1/10 để tối thiểu hóa RMSE S0 | `starter/extrinsics.py`; pipeline chính thức sinh `results/cp4_extrinsics.json` và `results/calib_corrected.json` |
-| Khi chạy: lệch _(điền)_ m | _(điền)_ | _(điền)_ | τ = _(điền)_ ms; độ dịch ở S1/S2 = _(điền)_ | _(điền)_ | _(điền)_ |
+| Khi chạy, chưa bù τ: cọc lệch dọc x trong {W} ở S1/S2 = 0.164853 / 0.081444 m so với S0 | Sai lệch timestamp LiDAR so với thời điểm đo thật; B4 còn dùng nhầm thời điểm nhận ảnh camera | So vận tốc và độ dịch S1/S2: 1.500555 / 0.749241 m/s, tỉ số độ dịch = 2.024136 ≈ 2; đối chiếu cost S0 gần phẳng với S3 có đáy rõ trong hình CP5 | τ = 109.75 ms theo calib đã sửa. Sau bù, độ dịch S1/S2 = −0.000043753 / −0.001187306 m. RMS pixel S3 giảm 181.147308 → 1.111236 px | Camera ghép theo t_meas; LiDAR dùng t_point = scan_stamp − τ + t_rel; nội suy pose tại thời điểm đo rồi chuyển điểm về mốc camera | `starter/timing.py`: `camera_time`, `interp_pose`, `project_center_at_camera_time`, `estimate_tau`. Trên robot thật cần kiểm tra driver gắn timestamp; calibration hình học sửa riêng ở T_B_L |
 
 Hình dẫn chứng: `results/fig_cp4_du_vs_Z.png`, `results/fig_cp5_cost.png`.
 
 Số liệu CP4 lấy từ `results/cp4_extrinsics.json`; “ban đầu từ fit” là kết quả `classify`, còn “sau tối ưu” là kết quả `refine`, đều là tham số hiệu chỉnh so với calib gốc. Calib gốc chưa áp dụng hiệu chỉnh (θ = 0°, d = 0 m). θ âm quay theo chiều kim đồng hồ nhìn từ trên xuống; d âm dịch sang phải robot trong hệ body. Phép fit là xấp xỉ, còn tối ưu dùng phép biến đổi và chiếu camera đầy đủ. `results/calib_corrected.json` chỉ thay đổi T_B_L; T_B_C giữ nguyên. RMSE sau nhỏ hơn 1 px; chưa có kết quả chấm chính thức để kết luận sai số θ/d so với ground truth ẩn.
 
+
+Quan hệ vận tốc–sai lệch không gian CP5: khi chưa bù τ, Δx ≈ v·Δτ. S2 có vận tốc bằng khoảng nửa S1 nên độ dịch 0.081444 m cũng xấp xỉ nửa 0.164853 m của S1. Từ `world_shift_tau0`, Δx/v cho τ riêng S1/S2 = 109.861526 / 108.701720 ms, gần nghiệm chung 109.75 ms. Sau bù, cả hai độ dịch gần 0; tỉ số phần dư không còn có ý nghĩa kiểm chứng quy luật gấp đôi. Quy luật này xét độ dịch trong {W}, không yêu cầu tỉ số sai số pixel S1/S2 bằng 2.
+
 ## 4. Đo được và không đo được
 
 1. Vì sao từ dữ liệu này chỉ xác định được ᶜT_L, mà không tách được lỗi của ᴮT_L với lỗi của ᴮT_C? Các cặp tâm cọc LiDAR–pixel camera ràng buộc phép biến đổi tương đối ᶜT_L = (ᴮT_C)⁻¹ @ ᴮT_L. Với cùng một phép biến đổi cứng Q, thay cả hai extrinsics bằng Q @ ᴮT_C và Q @ ᴮT_L vẫn cho (Q @ ᴮT_C)⁻¹ @ (Q @ ᴮT_L) = (ᴮT_C)⁻¹ @ ᴮT_L, nên dự đoán pixel không đổi. Vì vậy quan sát này không xác định riêng sai lệch của mỗi cảm biến so với body frame; cần thêm ràng buộc độc lập gắn với body để tách chúng. Theo quy ước đề bài trong `docs/FRAMES.md`, chọn giữ cố định T_B_C và chỉ hiệu chỉnh T_B_L. Đây là lựa chọn mốc tham chiếu, không phải bằng chứng rằng camera thực tế không có sai số lắp đặt. Kết quả CP4 tuân thủ lựa chọn này trong `results/calib_corrected.json`.
-2. Vì sao đường cost theo τ phẳng ở S0, đáy thoải ở S2 và đáy nhọn ở S3? Dẫn đường `curves.S0`–`curves.S3` trong `results/cp5_time.json` và hình cost. _(điền)_
-3. Nếu chỉ có log đứng yên thì tìm được gì, không tìm được gì? Muốn hiệu chuẩn lại sau va chạm thì log cần có những đoạn chuyển động nào? Phần CP4: với các cọc ở nhiều độ sâu trong S0, ước lượng được hai tham số hiệu chỉnh yaw θ và tịnh tiến ngang d của mô hình tương đối LiDAR–camera, sau khi cố định T_B_C. Không tách riêng sai lệch từng cảm biến so với body và không xác định được độ lệch thời gian từ cảnh đứng yên vì đổi thời điểm không đổi hình học quan sát. Phần các đoạn chuyển động và kiểm chứng theo CP5: _(điền)_
-4. Trong `results/cp5_time.json`, τ theo calib ban đầu (`tau_initial_calib_ms`) là _(điền)_ ms. Chênh lệch ban đầu trừ đã sửa (`tau_delta_initial_minus_corrected_ms`) là _(điền)_ ms. Giải thích kết quả: _(điền)_
+2. Vì sao đường cost theo τ phẳng ở S0, đáy thoải ở S2 và đáy nhọn ở S3? Theo `curves.S0`–`curves.S3` trong `results/cp5_time.json`, trên lưới −50…250 ms, bước 2 ms:
+
+   | Đoạn | RMS nhỏ nhất trên lưới (px) | τ tại đáy lưới (ms) | Phân tích |
+   |---|---|---|---|
+   | S0 đứng yên | 0.836054 | −4 | RMS chỉ dao động 0.836054–0.960895 px trên 816 cặp hợp lệ cho toàn dải τ. Pose đứng yên không cung cấp thông tin thời gian; đáy nhỏ do nhiễu/nội suy không phải ước lượng τ đáng tin. |
+   | S1 chạy 1,5 m/s | 0.994518 | 110 | Chuyển động làm cost nhạy với τ hơn S2; đáy rõ hơn. |
+   | S2 chạy 0,75 m/s | 1.348928 | 96 | Đáy rộng và gợn: RMS toàn dải chỉ 1.348928–1.902019 px. Chạy chậm làm tín hiệu thời gian yếu, nên riêng đáy S2 lệch khỏi nghiệm chung. |
+   | S3 quay 90°/s | 1.162672 | 110 | RMS toàn dải lên tới 267.802813 px; chuyển động quay làm hướng nhìn đổi nhanh, nên đáy nhọn và đo τ rõ nhất. |
+
+   Ước lượng chung dùng S1–S3, tối thiểu hóa tổng `rms² · n`, không dùng S0 để chọn τ. Đường `curves.total` là RMS gộp có trọng số số cặp, đạt 1.168056 px tại 110 ms trên lưới thô; quét mịn ±3 ms, bước 0,25 ms cho **τ = 109.75 ms**. Hình hiển thị 109.8 ms do làm tròn.
+
+   | Đoạn | RMS tại τ = 0 (px) | RMS tại τ = 109.75 ms (px) |
+   |---|---|---|
+   | S0 | 0.842910 | 0.878474 |
+   | S1 | 10.863282 | 0.992376 |
+   | S2 | 1.609345 | 1.406859 |
+   | S3 | 181.147308 | 1.111236 |
+
+   Bảng trên lấy từ `rms_px_by_segment_tau0` và `rms_px_by_segment_tau_est`; đường S0 trên lưới dùng tập cặp cố định riêng theo contract nên số tại τ = 0 hơi khác bảng. Không kỳ vọng S0 giảm sau bù thời gian.
+
+   ![Cost RMS pixel theo τ của S0–S3 và tổng](../results/fig_cp5_cost.png)
+
+3. Nếu chỉ có log đứng yên thì tìm được gì, không tìm được gì? Muốn hiệu chuẩn lại sau va chạm thì log cần có những đoạn chuyển động nào? Phần CP4: với các cọc ở nhiều độ sâu trong S0, ước lượng được hai tham số hiệu chỉnh yaw θ và tịnh tiến ngang d của mô hình tương đối LiDAR–camera, sau khi cố định T_B_C. Không tách riêng sai lệch từng cảm biến so với body và không xác định được độ lệch thời gian từ cảnh đứng yên vì đổi thời điểm không đổi hình học quan sát. Phần các đoạn chuyển động và kiểm chứng theo CP5: sau va chạm, thu S0 với cọc ở nhiều độ sâu để hiệu chỉnh hình học trước; thêm S1/S2 chạy thẳng ở hai vận tốc và S3 quay để đo τ. Kiểm lại residual S0 sau sửa T_B_L, rồi kiểm cost S3, quan hệ độ dịch ≈ v·Δτ ở S1/S2 và độ thẳng tường sau deskew. S2 chạy chậm đo τ kém rõ hơn S1; S3 giúp xác định τ rõ nhất.
+4. Trong `results/cp5_time.json`, τ theo calib ban đầu (`tau_initial_calib_ms`) là **124.5 ms**. Chênh lệch ban đầu trừ đã sửa (`tau_delta_initial_minus_corrected_ms`) là **+14.75 ms**, so với τ = **109.75 ms** dùng `results/calib_corrected.json`. Sai lệch hình học có thể bị phép tối ưu thời gian hấp thụ một phần khi robot chuyển động, làm τ bị lệch. Đường S0 sau sửa calib gần phẳng và ở mức dưới 1 px cho thấy thay τ không tạo tín hiệu hình học có ích khi đứng yên; phải tách việc sửa calib ở S0 khỏi ước lượng τ bằng các đoạn chuyển động. Không có đường S0 theo calib ban đầu trong JSON để so trực tiếp hai đường. Chênh lệch 14.75 ms là ảnh hưởng của lựa chọn calib trong thí nghiệm, không phải sai số so với τ ground truth ẩn.
 
 ## 5. Bốn lỗi cài sẵn
 
@@ -55,7 +79,7 @@ Số liệu CP4 lấy từ `results/cp4_extrinsics.json`; “ban đầu từ fit
 | B1 `camera.normalize` | `test_normalize_b1` thất bại trước khi sửa: “normalize sai với ảnh 1280×720: kiểm lại cx, cy lấy từ đâu trong K (lỗi cài sẵn B1)”. Actual: `[0.45, -0.3]`; Expected: `[0.1, 0.05]`. | Hoán đổi cx và cy khi chuẩn hoá pixel. Ảnh có cx == cy có thể che giấu lỗi vì hoán đổi hai giá trị bằng nhau không làm thay đổi kết quả. | Lấy cx = `K[0,2]`, cy = `K[1,2]`; tính x = (u − cx)/fx, y = (v − cy)/fy. Sau sửa: 8/8 test CP2 PASS; `python run.py check CP2` báo `CP2: ĐẠT`. |
 | B2 `frames.chain` | `test_chain_order_b2` thất bại trước khi sửa: “chain(A, B) phải bằng A @ B: phép bên phải (B) được áp dụng trước (lỗi cài sẵn B2)”. Actual (tịnh tiến): `(1, 2, 0)`; Expected: `(-1, 0, 0)` (thành phần y xấp xỉ 0 do sai số số thực). Hai test `test_lidar_to_camera_slide36` và `test_lidar_to_camera_random` cũng thất bại do B2. | Nhân ma trận sai thứ tự: `T @ out` tạo tích đảo thứ tự truyền vào. | Đổi thành `out @ T` để `chain(A, B)` bằng `A @ B`. Hai test LiDAR → camera đạt sau sửa. Trước sửa B2–B3: 4 passed, 4 failed; sau sửa: 8/8 test CP3 PASS, `python run.py check CP3` báo `CP3: ĐẠT`; regression CP1–CP2: 14/14 PASS. |
 | B3 `frames.R_B_from_C` | `test_R_B_from_C_slide29_b3` thất bại trước khi sửa: “(1; 0,5; 10) trong {C} = (10; −1; −0,5) trong {B}: kiểm lại bảng đổi trục (lỗi cài sẵn B3)”. Actual: `(10, 1, -0.5)`; Expected: `(10, -1, -0.5)`. | Sai dấu trục y_B: dùng y_B = x_C thay vì y_B = −x_C. | Đổi phần tử hàng 2, cột 1 của ma trận từ +1 thành −1 để y_B = −x_C. Sau sửa, test đổi trục và kiểm tra định thức +1 đều đạt trong bộ 8/8 test CP3 PASS. |
-| B4 `timing.camera_time` | _(điền)_ | _(điền)_ | _(điền)_ |
+| B4 `timing.camera_time` | Tái hiện trước sửa bằng riêng hàm lỗi từ `HEAD:starter/timing.py` trong bộ nhớ, chạy `test_camera_time_b4`: FAILED, “ghép theo thời điểm đo, không theo lúc nhận (lỗi cài sẵn B4)”. Actual `[1.03, 2.03]`; Expected `[1.0, 2.0]`; chênh 0.03 s. Đây là bằng chứng tái hiện, không phải log lịch sử trước sửa. | Trả `cam["t_recv"]` thay vì `cam["t_meas"]`: dùng lúc driver nhận ảnh làm mốc ghép, đưa độ trễ truyền vào phép đo τ. | Trả `cam["t_meas"]`. Trên mã hiện tại, `test_camera_time_b4` PASS; toàn bộ `python -m pytest -v -p no:cacheprovider tests/test_cp5_timing.py` đạt 7/7 test, gồm nội suy, yaw wrap, B4, world shift, estimate_tau P1/P2 và deskew. Không sửa file mã nguồn để tái hiện B4. |
 
 ## 6. Đối chiếu dự đoán
 
@@ -63,9 +87,13 @@ Với từng dự đoán ở mục 1: đúng hay sai, và vì sao (dẫn số đ
 
 ## 7. Deskew
 
-RMS khoảng cách từ điểm tường tới đường thẳng, trước/sau deskew: _(điền)_ / _(điền)_ m (`results/cp5_deskew.json`).
+RMS khoảng cách từ điểm tường tới đường thẳng, trước/sau deskew: **0.139961173 / 0.016693818 m** (13.9961 / 1.6694 cm), giảm **88.07%** (`results/cp5_deskew.json`). Đây là trung vị RMS trên **32 vòng quét S3**, không phải RMS gộp tất cả điểm. RMS sau nhỏ hơn ngưỡng 3 cm của R7 trên log cá nhân này.
 
-Deskew sửa được gì, không sửa được gì: _(điền)_
+Deskew bù biến dạng do các điểm trong cùng một vòng quét được đo ở các pose khác nhau: dùng t0 = scan_stamp − τ và thời điểm từng điểm t0 + t_rel, chuyển {L} → {B} → {W} rồi về {B} tại t0. Hình một vòng quét cho thấy các điểm tường sau bù thẳng hơn. Deskew chỉ sửa méo trong một vòng quét; không tự ước lượng/sửa extrinsics hay τ sai, không thay thế đồng bộ LiDAR–camera, và không bù chuyển động riêng của vật thể. Kết quả phụ thuộc calibration, timestamp và pose nội suy đúng.
+
+![Tường trước và sau deskew trong một vòng quét S3](../results/fig_cp5_deskew.png)
+
+Bằng chứng CP5: `results/run_status.json` ghi MSHV `2A202603989`, CP1–CP5 đều `ok`; SHA-256 của mã nguồn và toàn bộ artifacts được đối chiếu khớp manifest trong lần cập nhật này. Bộ test CP5 hiện tại đạt 7/7. Các bằng chứng này xác nhận kết quả công khai và log cá nhân; chưa xác nhận điểm hoặc sai số τ trên bộ log ẩn chính thức.
 
 ## 8. Giới hạn
 
