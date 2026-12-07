@@ -51,8 +51,8 @@ Hình dẫn chứng: `results/fig_cp4_du_vs_Z.png`, `results/fig_cp5_cost.png`.
 | Lỗi | Triệu chứng (thông báo của test trước khi sửa) | Nguyên nhân | Cách sửa |
 |---|---|---|---|
 | B1 `camera.normalize` | `test_normalize_b1` thất bại trước khi sửa: “normalize sai với ảnh 1280×720: kiểm lại cx, cy lấy từ đâu trong K (lỗi cài sẵn B1)”. Actual: `[0.45, -0.3]`; Expected: `[0.1, 0.05]`. | Hoán đổi cx và cy khi chuẩn hoá pixel. Ảnh có cx == cy có thể che giấu lỗi vì hoán đổi hai giá trị bằng nhau không làm thay đổi kết quả. | Lấy cx = `K[0,2]`, cy = `K[1,2]`; tính x = (u − cx)/fx, y = (v − cy)/fy. Sau sửa: 8/8 test CP2 PASS; `python run.py check CP2` báo `CP2: ĐẠT`. |
-| B2 `frames.chain` | _(điền)_ | _(điền)_ | _(điền)_ |
-| B3 `frames.R_B_from_C` | _(điền)_ | _(điền)_ | _(điền)_ |
+| B2 `frames.chain` | `test_chain_order_b2` thất bại trước khi sửa: “chain(A, B) phải bằng A @ B: phép bên phải (B) được áp dụng trước (lỗi cài sẵn B2)”. Actual (tịnh tiến): `(1, 2, 0)`; Expected: `(-1, 0, 0)` (thành phần y xấp xỉ 0 do sai số số thực). Hai test `test_lidar_to_camera_slide36` và `test_lidar_to_camera_random` cũng thất bại do B2. | Nhân ma trận sai thứ tự: `T @ out` tạo tích đảo thứ tự truyền vào. | Đổi thành `out @ T` để `chain(A, B)` bằng `A @ B`. Hai test LiDAR → camera đạt sau sửa. Trước sửa B2–B3: 4 passed, 4 failed; sau sửa: 8/8 test CP3 PASS, `python run.py check CP3` báo `CP3: ĐẠT`; regression CP1–CP2: 14/14 PASS. |
+| B3 `frames.R_B_from_C` | `test_R_B_from_C_slide29_b3` thất bại trước khi sửa: “(1; 0,5; 10) trong {C} = (10; −1; −0,5) trong {B}: kiểm lại bảng đổi trục (lỗi cài sẵn B3)”. Actual: `(10, 1, -0.5)`; Expected: `(10, -1, -0.5)`. | Sai dấu trục y_B: dùng y_B = x_C thay vì y_B = −x_C. | Đổi phần tử hàng 2, cột 1 của ma trận từ +1 thành −1 để y_B = −x_C. Sau sửa, test đổi trục và kiểm tra định thức +1 đều đạt trong bộ 8/8 test CP3 PASS. |
 | B4 `timing.camera_time` | _(điền)_ | _(điền)_ | _(điền)_ |
 
 ## 6. Đối chiếu dự đoán
