@@ -50,7 +50,7 @@ Hình dẫn chứng: `results/fig_cp4_du_vs_Z.png`, `results/fig_cp5_cost.png`.
 
 | Lỗi | Triệu chứng (thông báo của test trước khi sửa) | Nguyên nhân | Cách sửa |
 |---|---|---|---|
-| B1 `camera.normalize` | _(điền)_ | _(điền)_ | _(điền)_ |
+| B1 `camera.normalize` | `test_normalize_b1` thất bại trước khi sửa: “normalize sai với ảnh 1280×720: kiểm lại cx, cy lấy từ đâu trong K (lỗi cài sẵn B1)”. Actual: `[0.45, -0.3]`; Expected: `[0.1, 0.05]`. | Hoán đổi cx và cy khi chuẩn hoá pixel. Ảnh có cx == cy có thể che giấu lỗi vì hoán đổi hai giá trị bằng nhau không làm thay đổi kết quả. | Lấy cx = `K[0,2]`, cy = `K[1,2]`; tính x = (u − cx)/fx, y = (v − cy)/fy. Sau sửa: 8/8 test CP2 PASS; `python run.py check CP2` báo `CP2: ĐẠT`. |
 | B2 `frames.chain` | _(điền)_ | _(điền)_ | _(điền)_ |
 | B3 `frames.R_B_from_C` | _(điền)_ | _(điền)_ | _(điền)_ |
 | B4 `timing.camera_time` | _(điền)_ | _(điền)_ | _(điền)_ |
